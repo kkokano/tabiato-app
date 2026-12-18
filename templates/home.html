@@ -29,6 +29,17 @@
 <div id="map"></div>
 {% if not multi %}<a class="multi-link" href="{{ url_for('home',map=mode,multi=1) }}">複数選択</a>{% endif %}
 <div class="legend">● 訪問済み　<span>● 未訪問</span></div>
+<h3>行った{{ '都道府県' if mode=='japan' else '国・地域' }}</h3>
+<ul class="visited-list">
+{% for place in places %}
+{% set label = (flag(place.alpha2) ~ ' ' ~ place.name)|trim %}
+<li>{% if multi %}{{ label }}{% else %}
+<a href="{{ url_for('home',map=mode,region=place.id) }}"{% if place==region %} aria-current="true"{% endif %}>{{ label }}</a>
+{% endif %}</li>
+{% else %}
+<li>まだ訪問した場所はありません</li>
+{% endfor %}
+</ul>
 </section>
 {% if trip and not region %}
 <section><div class="bar"><h2>{{ trip.title }}</h2><a href="/?map={{ mode }}">閉じる</a></div>

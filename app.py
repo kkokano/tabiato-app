@@ -205,6 +205,13 @@ def import_records(data):
     return f"旅行を{added}件追加（重複{len(records) - added}件）／訪問マークを{marked}件追加（重複{len(visits) - marked}件）"
 
 
+def flag(alpha2):
+    if not alpha2:
+        return ""
+    # ISOの英字を、国旗を表す2文字の地域指示記号に変換する。
+    return "".join(chr(ord("🇦") + ord(letter) - ord("A")) for letter in alpha2)
+
+
 def create_app(database=None):
     app = Flask(__name__)
     app.json.ensure_ascii = False
@@ -256,12 +263,18 @@ def create_app(database=None):
             mode = selected["map"]
         manual = marks()
         visited = expanded(manual + [i for t in rows for i in t["region_ids"]])
-        prefs = sum(i.startswith("pref:") for i in visited)
+        # 件数と一覧には、表示中の地図に絞った同じ地域を使う。
+        kind = "pref" if mode == "japan" else "world"
+        places = [
+            r for r in REGIONS.values() if r["kind"] == kind and r["id"] in visited
+        ]
+        total = len(places)
         if mode == "japan":
-            percent = round(prefs * 100 / 47)
-            count = f"{prefs}/47都道府県（{percent}%）"
+            percent = round(total * 100 / 47)
+            count = f"{total}/47都道府県（{percent}%）"
         else:
-            count = f"{len(visited) - prefs}か国"
+            places.sort(key=lambda r: r["name"])
+            count = f"{total}か国"
         related = [
             t for t in rows if region and region["id"] in expanded(t["region_ids"])
         ]
@@ -278,6 +291,8 @@ def create_app(database=None):
             focus=sorted(focus),
             mode=mode,
             count=count,
+            places=places,
+            flag=flag,
         )
 
     def update_marks(ids, action):

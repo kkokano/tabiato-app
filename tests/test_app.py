@@ -308,3 +308,25 @@ def test_invalid_batch_changes_nothing(client, ids):
         data = dict(csrf_token=session["csrf"], action="mark", region_ids=ids)
     assert client.post("/regions/batch", data=data).status_code == 400
     assert export(client)["manual_visits"] == []
+
+
+def test_visited_list(client):
+    def places(path):
+        html = client.get(path).text
+        return html.split('<ul class="visited-list">')[1].split("</ul>")[0]
+
+    assert "まだ訪問した場所はありません" in places("/")
+    post(client, "/regions/pref:01/mark")
+    post(client, "/trips/new", region_ids=["pref:01", "world:250", "world:x-kosovo"])
+    japan = places("/")
+    assert japan.count("<li>") == 1
+    assert 'href="/?map=japan&amp;region=pref:01">北海道</a>' in japan
+    world = places("/?map=world")
+    assert world.count("<li>") == 3
+    assert ">🇯🇵 日本</a>" in world
+    assert ">コソボ</a>" in world
+    assert 'href="/?map=world&amp;region=world:250">🇫🇷 フランス</a>' in world
+    selected = places("/?map=world&region=world:250")
+    assert 'aria-current="true">🇫🇷 フランス' in selected
+    multi = places("/?multi=1")
+    assert "北海道" in multi and "<a " not in multi
