@@ -18,9 +18,10 @@
 Python 3.11以上とuvを使います。WSLの作業フォルダで次を実行し、同じPCのブラウザから <http://localhost:5000> を開きます。
 
 ```sh
-uv sync
 uv run flask --app app run
 ```
+
+`uv run` は起動前に、このプロジェクトに必要なライブラリを仮想環境に自動でそろえます。
 
 初回起動時に SQLite の `instance/tabiato.sqlite3` が作られます。各POSTでセッションのCSRFトークンを検証します。環境変数 `TABIATO_SECRET_KEY` が未設定の場合は起動ごとに鍵が変わるので、再起動後は開いていたフォームを読み込み直してください。
 
