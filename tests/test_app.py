@@ -186,6 +186,8 @@ def test_roundtrip(client):
         {"manual_visits": ["pref:01", "world:999"]},
         {"manual_visits": "pref:01"},
         {"trips": [{}]},
+        {"version": 1},
+        {"version": "2"},
         {"version": 3},
     ],
 )
@@ -202,53 +204,23 @@ def test_rollback(client, bad):
 def test_broken(client):
     assert "壊れ" in upload(client, b"{")
     assert "20MB" in upload(client, b" " * (20 * 1024**2 + 1))
-    assert "開始日" in upload(
-        client,
-        dict(app="tabiato", version=1, trips=[dict(title="仮", date="2025-02-29")]),
-    )
 
 
-def test_old(client):
-    data = dict(
-        app="tabiato",
-        version=1,
-        trips=[
-            dict(
-                title="旧版",
-                date="2020-01-01",
-                endDate="2020-01-02",
-                prefectures=["京都", "大阪府"],
-                countries=[36, "392", "FR", "USA"],
-                destinations=[
-                    "Somaliland",
-                    "Kosovo",
-                    "N. Cyprus",
-                    "Indian Ocean Ter.",
-                    "Siachen Glacier",
-                ],
-            ),
-            dict(note="メモだけ", id="old"),
-            dict(name="行き先なし", startDate="2024-01-01"),
-        ],
-        visited_prefectures=["東京"],
-        visited_countries=["Canada"],
-        manual_visits=["004"],
-    )
-    assert "旅行を3件追加" in upload(client, data)
-    result = export(client)
-    assert set(result["manual_visits"]) == {"pref:13", "world:124", "world:004"}
-    trips = {t["name"]: t for t in result["trips"]}
-    assert trips[""]["memo"] == "メモだけ" and trips[""]["id"] == "old"
-    assert trips["行き先なし"]["region_ids"] == []
-    assert set(trips["旧版"]["region_ids"]) == {
-        "pref:26",
-        "pref:27",
-        "world:036",
-        "world:392",
-        "world:250",
-        "world:840",
-    } | {i for i in REGIONS if i.startswith("world:x-")}
-    assert "重複3件" in upload(client, result)
+def test_import_invalid_date(client):
+    data = export(client)
+    data["trips"] = [
+        dict(id="test", name="仮", start_date="2025-02-29", end_date="", memo="", region_ids=[])
+    ]
+    assert "開始日" in upload(client, data)
+
+
+@pytest.mark.parametrize("region", ["pref:26", "world:250"])
+def test_region_panel(client, region):
+    page = client.get(f"/?region={region}").text
+    panel = page.split('<section class="region-panel">')[1].split("</section>")[0]
+    assert f'action="/regions/{region}/mark"' in panel
+    assert f'href="/trips/new?region={region}"' in panel
+    assert page.index("region-panel") < page.index("<h1>旅の記録")
 
 
 def test_maps():
@@ -278,23 +250,6 @@ def test_invalid_date_remains_editable(client):
     assert 'type="date" name="end_date"' in html
 
 
-def test_old_numeric_id(client):
-    data = dict(app="tabiato", version=1, trips=[dict(id=0, title="仮")])
-    upload(client, data)
-    assert export(client)["trips"][0]["id"] == "0"
-    assert "重複1件" in upload(client, data)
-
-
-def test_empty_legacy_roundtrip(client):
-    old = dict(app="tabiato", version=1, trips=[dict(id="empty")])
-    assert "旅行を1件追加" in upload(client, old)
-    backup = client.get("/settings/export.json")
-    post(client, "/trips/empty/delete")
-    assert not export(client)["trips"]
-    assert "旅行を1件追加" in upload(client, backup.data)
-    assert export(client)["trips"] == backup.json["trips"]
-
-
 def test_export_utf8(client):
     post(client, "/trips/new", name="旅", memo="日本語のメモ")
     assert "日本語のメモ".encode() in client.get("/settings/export.json").data
@@ -305,12 +260,6 @@ def test_invalid_unicode(client):
     data["manual_visits"] = ["pref:01", "\ud800"]
     assert "JSONファイルが壊れています" in upload(client, data)
     assert export(client)["manual_visits"] == []
-
-
-def test_legacy_ashmore(client):
-    old = dict(app="tabiato", version=1, visited_countries=["Ashmore and Cartier Is."])
-    upload(client, old)
-    assert export(client)["manual_visits"] == ["world:036"]
 
 
 def test_import_at_size_limit(client):

@@ -6,6 +6,10 @@ const map = L.map("map", {
   maxZoom: 11,
   crs: japan ? L.CRS.EPSG3857 : L.CRS.EPSG4326,
 });
+// 横向きなどで地図が表示領域からはみ出すときだけ位置を合わせる。
+if (state.region && window.matchMedia("(max-width: 850px)").matches) {
+  map.getContainer().scrollIntoView({ block: "nearest" });
+}
 const bounds = japan
   ? [
       [25, 126],

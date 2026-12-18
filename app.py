@@ -136,44 +136,20 @@ def save_trip(t, editing=False):
     )
 
 
-def aliases(legacy=False):
+def aliases():
     result = {}
-    if legacy:
-        result["Ashmore and Cartier Is.".casefold()] = "world:036"
     for key, r in REGIONS.items():
         names = [key, r["name"], r["name_en"]]
-        if legacy:
-            if r["kind"] == "pref":
-                names.append(r["name"][:-1])
-            elif r["country_code"]:
-                names.extend(
-                    [
-                        r["alpha2"],
-                        r["alpha3"],
-                        r["country_code"],
-                        str(int(r["country_code"])),
-                    ]
-                )
         for name in names:
             result[name.casefold()] = key
     return result
 
 
 def array(obj, key):
-    values = obj.get(key, [])
+    values = obj.get(key)
     if not isinstance(values, list):
         raise ValueError(f"{key} は配列で指定してください")
     return values
-
-
-def legacy_ids(obj, keys):
-    lookup = aliases(True)
-    for key in keys:
-        for value in array(obj, key):
-            region = lookup.get(str(value).strip().casefold())
-            if not region:
-                raise ValueError(f"旧版の不明な地域です（{str(value)[:80]}）")
-            yield region
 
 
 def check_unicode(value):
@@ -195,50 +171,16 @@ def import_records(data):
         not isinstance(data, dict)
         or data.get("app") != "tabiato"
         or type(data.get("version")) != int
-        or data["version"] not in (1, 2)
+        or data["version"] != 2
     ):
-        raise ValueError("たびあと形式（version 1 または 2）を選んでください")
-    old = data["version"] == 1
-    if old:
-        keys = ["manual_visits", "visited_prefectures", "visited_countries"]
-        if not any(k in data for k in keys + ["trips"]):
-            raise ValueError("記録の項目がありません")
-        visits = list(legacy_ids(data, keys))
-    else:
-        if not {"trips", "manual_visits"} <= data.keys():
-            raise ValueError("旅行または訪問マークの項目がありません")
-        visits = array(data, "manual_visits")
+        raise ValueError("たびあと形式（version 2）を選んでください")
+    visits = array(data, "manual_visits")
     added = marked = 0
     records = array(data, "trips")
     with db():
         for t in records:
             if not isinstance(t, dict):
                 raise ValueError("旅行の形式が違います")
-            if old:
-                old_id = t.get("id")
-                if type(old_id) is int:
-                    old_id = str(old_id)
-                t = dict(
-                    id=old_id or str(uuid4()),
-                    name=t.get("name", t.get("title", "")),
-                    memo=t.get("memo", t.get("note", "")),
-                    start_date=t.get(
-                        "start_date", t.get("startDate", t.get("date", ""))
-                    ),
-                    end_date=t.get("end_date", t.get("endDate", "")),
-                    region_ids=list(
-                        legacy_ids(
-                            t,
-                            [
-                                "prefectures",
-                                "countries",
-                                "regions",
-                                "destinations",
-                                "region_ids",
-                            ],
-                        )
-                    ),
-                )
             key = t.get("id")
             if (
                 not isinstance(key, str)
@@ -248,7 +190,6 @@ def import_records(data):
                 or any(ord(c) < 32 for c in key)
             ):
                 raise ValueError("旅行IDが不正です")
-            # 旧版から引き継いだ全項目が空の旅行も再取り込みできるようにする
             validate(t, allow_empty=True)
             if not db().execute("SELECT 1 FROM trips WHERE id=?", (key,)).fetchone():
                 save_trip(t)
