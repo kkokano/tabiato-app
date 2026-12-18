@@ -330,3 +330,14 @@ def test_visited_list(client):
     assert 'aria-current="true">🇫🇷 フランス' in selected
     multi = places("/?multi=1")
     assert "北海道" in multi and "<a " not in multi
+
+
+def test_world_map_dateline():
+    # 表示範囲内で、輪郭が左右の端を結ぶと地図に帯ができる。
+    data = json.loads(Path("static/data/world.geojson").read_bytes())
+    for feature in data["features"]:
+        for polygon in feature["geometry"]["coordinates"]:
+            for ring in polygon:
+                for (x, y), (u, v) in zip(ring, ring[1:]):
+                    if max(y, v) >= -60:
+                        assert abs(x - u) <= 180, feature["properties"]["name"]

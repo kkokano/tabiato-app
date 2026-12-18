@@ -13,7 +13,7 @@ import pycountry
 import shapefile
 from babel import Locale
 from shapely import get_parts, set_precision, union_all
-from shapely.geometry import mapping, shape
+from shapely.geometry import Polygon, box, mapping, shape
 
 OUT = Path(__file__).resolve().parents[1] / "static/data"
 PREFS = [
@@ -82,6 +82,27 @@ SHORT = {
 }
 
 
+def split_dateline(poly):
+    # 南極の底辺は南極点を通るので、そのまま残す。
+    ring = poly[0]
+    if not any(abs(x - u) > 180 and y > -89 for (x, y), (u, _) in zip(ring, ring[1:])):
+        return [poly]
+
+    # 経度を0〜360度にそろえてから東経180度で切り、左右の端に戻す。
+    rings = [[(x % 360, y) for x, y in points] for points in poly]
+    land = Polygon(rings[0], rings[1:])
+    parts = []
+    for west, offset in [(0, 0), (180, 360)]:
+        clipped = land.intersection(box(west, -90, west + 180, 90))
+        for part in get_parts(clipped):
+            if part.area:
+                parts.append([
+                    [[round(x - offset, 3), round(y, 3)] for x, y in points]
+                    for points in mapping(part)["coordinates"]
+                ])
+    return parts
+
+
 def world(path):
     data = json.loads(path.read_bytes())
     sx, sy = data["transform"]["scale"]
@@ -128,7 +149,7 @@ def world(path):
         )
         _, polys = groups.setdefault(key, (props, []))
         for poly in [f["arcs"]] if f["type"] == "Polygon" else f["arcs"]:
-            polys.append([ring(r) for r in poly])
+            polys.extend(split_dateline([ring(r) for r in poly]))
     return sorted(groups.values(), key=lambda item: item[0]["name"])
 
 
