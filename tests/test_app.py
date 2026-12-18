@@ -43,10 +43,23 @@ def test_empty(client):
     assert client.post("/trips/new", data={"name": "架空"}).status_code == 400
 
 
+def test_visit_counts(client):
+    prefs = [f"pref:{i:02}" for i in range(1, 48)]
+    post(client, "/regions/pref:01/mark")
+    post(client, "/regions/world:250/mark")
+    # 手動マークと旅行の重複、日本の直接登録と都道府県からの自動集計を確認する。
+    post(client, "/trips/new", region_ids=prefs[:12] + ["world:250", "world:392"])
+    assert "<strong>12/47都道府県（26%）</strong>" in client.get("/").text
+    assert "<strong>2か国</strong>" in client.get("/?map=world").text
+
+    post(client, "/trips/new", region_ids=prefs[12:])
+    assert "47/47都道府県（100%）" in client.get("/").text
+
+
 def test_crud(client):
     assert "checked" in client.get("/trips/new?region=pref:26").text
     html = post(client, "/trips/new", region_ids=["pref:26", "pref:26"], memo="架空")
-    assert "旅行を保存しました" in html and "1 / 47" in html
+    assert "旅行を保存しました" in html and "1/47都道府県（2%）" in html
     t = export(client)["trips"][0]
     key = t["id"]
     UUID(key)
@@ -57,33 +70,33 @@ def test_crud(client):
         client, path + "/edit", name="架空の旅", region_ids=["pref:01", "world:250"]
     )
     assert (
-        "2の国・地域" in html
+        "2か国" in html
         and '"focus": ["pref:01", "world:250", "world:392"]' in html
     )
     assert "架空の旅" in client.get(path + "/delete").text
     assert len(export(client)["trips"]) == 1
-    assert "0 / 47" in post(client, path + "/delete")
+    assert "0/47都道府県（0%）" in post(client, path + "/delete")
     with sqlite3.connect(client.application.config["DATABASE"]) as conn:
         assert not conn.execute("select * from trip_regions").fetchall()
 
 
 def test_union(client):
     path = "/regions/pref:26/"
-    assert "1 / 47" in post(client, path + "mark")
+    assert "1/47都道府県（2%）" in post(client, path + "mark")
     for name in ("架空一", "架空二"):
-        assert "1 / 47" in post(client, "/trips/new", name=name, region_ids="pref:26")
-    assert "1 / 47" in post(client, path + "unmark")
+        assert "1/47都道府県（2%）" in post(client, "/trips/new", name=name, region_ids="pref:26")
+    assert "1/47都道府県（2%）" in post(client, path + "unmark")
     html = client.get("/?region=world:392").text
-    assert "1の国・地域" in html and html.count("架空一") == 2
+    assert "1か国" in html and html.count("架空一") == 2
     for index, t in enumerate(export(client)["trips"]):
-        assert f"{1 - index} / 47" in post(client, f"/trips/{t['id']}/delete")
-    assert "0の国・地域" in client.get("/?map=world").text
+        assert f"{1 - index}/47都道府県" in post(client, f"/trips/{t['id']}/delete")
+    assert "0か国" in client.get("/?map=world").text
 
 
 def test_world_mark(client):
-    assert "1の国・地域" in post(client, "/regions/world:392/mark")
-    assert "0 / 47" in client.get("/").text
-    assert "0の国・地域" in post(client, "/regions/world:392/unmark")
+    assert "1か国" in post(client, "/regions/world:392/mark")
+    assert "0/47都道府県（0%）" in client.get("/").text
+    assert "0か国" in post(client, "/regions/world:392/unmark")
 
 
 @pytest.mark.parametrize("query", ["京都府", "kyoto", "pref:26"])
@@ -285,7 +298,7 @@ def test_batch_marks(client, ids):
     repeated = post(client, "/regions/batch", action="unmark", region_ids=ids)
     assert "訪問マークの変更はありません（0件）" in repeated
     assert export(client)["manual_visits"] == []
-    assert ("1 / 47" if ids[0].startswith("pref:") else "1の国・地域") in html
+    assert ("1/47都道府県（2%）" if ids[0].startswith("pref:") else "1か国") in html
     assert "複数選択" in html and 'id="batch"' not in html
 
 
