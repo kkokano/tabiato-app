@@ -1,0 +1,47 @@
+{% extends "base.html" %}
+{% macro link(t) %}<a href="{{ url_for('home',map=t.map,trip=t.id) }}">{{ t.title }}</a>{% endmacro %}
+{% block content %}
+<div class="layout">
+<div>
+<section>
+<div class="bar">
+<div class="tabs">{% for value,label in [('japan','日本'),('world','世界')] %}
+<a class="{{ 'active' if mode==value }}" href="{{ url_for('home',map=value,trip=trip.id if trip else none) }}">{{ label }}</a>
+{% endfor %}</div>
+<strong>{{ count }}</strong>
+</div>
+<form class="search"><input type="hidden" name="map" value="{{ mode }}">
+<input name="q" list="places" placeholder="都道府県・国・地域を検索" aria-label="地名" required><button>検索</button>
+<datalist id="places">{% for r in regions.values() %}<option value="{{ r.name }}">{{ r.name_en }}</option>{% endfor %}</datalist></form>
+<div id="map"></div>
+<div class="legend">● 訪問済み　<span>● 未訪問</span></div>
+</section>
+{% if region %}
+<section>
+<div class="bar"><h2>{{ region.name }}</h2><a href="/?map={{ mode }}">閉じる</a></div>
+{{ '都道府県' if region.kind=='pref' else '国・地域' }} ・ {{ '訪問済み' if region.id in visited else '未訪問' }}
+{% set marked=region.id in manual %}
+{% if region.id in visited and not marked %}<p>{{ '旅行の行き先として' if related else '都道府県の記録により' }}訪問済みです。手動の訪問マークはありません。</p>{% endif %}
+<form method="post" action="/regions/{{ region.id }}/{{ 'unmark' if marked else 'mark' }}">{{ csrf() }}
+<button>訪問マークを{{ '外す' if marked else '付ける' }}</button>
+<a href="/trips/new?region={{ region.id }}">この地域で旅行を追加</a></form>
+<h3>この地域を含む旅行</h3>
+{% for t in related %}<p>{{ link(t) }}　{{ t.dates }}</p>{% else %}該当する旅行はありません{% endfor %}
+</section>
+{% elif trip %}
+<section><div class="bar"><h2>{{ trip.title }}</h2><a href="/?map={{ mode }}">閉じる</a></div>
+<p>{{ trip.dates }}</p><p>行き先　{{ trip.places or 'なし' }}</p><p class="memo">{{ trip.memo }}</p>
+<a href="{{ url_for('edit',key=trip.id) }}">編集</a>　<a class="danger" href="{{ url_for('delete',key=trip.id) }}">削除</a></section>
+{% endif %}
+</div>
+<section><div class="bar"><h1>旅の記録</h1><small>{{ rows|length }}件</small></div>
+{% for t in rows %}
+{% if loop.changed(t.year) %}<h3>{{ t.year+'年' if t.year else '日付なし' }}</h3>{% endif %}
+<article class="{{ 'current' if t==trip }}"><small>{{ t.dates }}</small><br>{{ link(t) }}<div>{{ t.places }}</div></article>
+{% else %}<p class="empty">まだ旅行の記録がありません</p>{% endfor %}
+</section>
+</div>
+<script src="/static/vendor/leaflet.js"></script>
+<script id="state" type="application/json">{{ dict(mode=mode,visited=visited,focus=focus,region=region)|tojson }}</script>
+<script src="/static/map.js"></script>
+{% endblock %}

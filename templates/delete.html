@@ -1,0 +1,5 @@
+{% extends "base.html" %}
+{% block content %}
+<section class="panel"><h1>旅行の削除</h1><p>「{{ t.title }}」を削除しますか？</p>
+<form method="post">{{ csrf() }}<button class="delete">削除する</button>　<a href="{{ url_for('home',trip=t.id,map=t.map) }}">キャンセル</a></form></section>
+{% endblock %}
