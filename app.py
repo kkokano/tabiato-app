@@ -271,6 +271,7 @@ def create_app(database=None):
             rows=rows,
             trip=selected,
             region=region,
+            multi=args.get("multi") == "1" and not region and not selected,
             related=related,
             manual=manual,
             visited=sorted(visited),
@@ -279,19 +280,39 @@ def create_app(database=None):
             count=count,
         )
 
+    def update_marks(ids, action):
+        adding = action == "mark"
+        with db():
+            result = db().executemany(
+                "INSERT OR IGNORE INTO manual_visits VALUES(?)"
+                if adding
+                else "DELETE FROM manual_visits WHERE region_id=?",
+                [(i,) for i in ids],
+            )
+        if result.rowcount:
+            verb = "付けました" if adding else "外しました"
+            flash(f"訪問マークを{result.rowcount}件{verb}")
+        else:
+            flash("訪問マークの変更はありません（0件）")
+
+    @app.post("/regions/batch")
+    def batch_mark():
+        ids = request.form.getlist("region_ids")
+        action = request.form.get("action")
+        # 同じ地図の地域かどうかも、書き込み前に全件確認する。
+        mode = map_for(ids)
+        if not ids or action not in ("mark", "unmark"):
+            abort(400)
+        if any(i not in REGIONS or map_for([i]) != mode for i in ids):
+            abort(400)
+        update_marks(ids, action)
+        return redirect(url_for("home", map=mode))
+
     @app.post("/regions/<region_id>/<action>")
     def mark(region_id, action):
         if region_id not in REGIONS or action not in ("mark", "unmark"):
             abort(404)
-        adding = action == "mark"
-        with db():
-            db().execute(
-                "INSERT OR IGNORE INTO manual_visits VALUES(?)"
-                if adding
-                else "DELETE FROM manual_visits WHERE region_id=?",
-                (region_id,),
-            )
-        flash("訪問マークを付けました" if adding else "訪問マークを外しました")
+        update_marks([region_id], action)
         return redirect(url_for("home", map=map_for([region_id]), region=region_id))
 
     def find_trip(key):

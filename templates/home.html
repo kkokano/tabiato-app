@@ -10,10 +10,24 @@
 {% endfor %}</div>
 <strong>{{ count }}</strong>
 </div>
+{% if multi %}
+<form id="batch" method="post" action="{{ url_for('batch_mark') }}">{{ csrf() }}
+<div class="bar"><strong>複数選択　<output>0件</output></strong>
+<a href="{{ url_for('home',map=mode) }}">キャンセル</a></div>
+<small>地図を押して選択・解除（オレンジが選択中）</small>
+<div id="choices"></div>
+<div class="batch-actions">
+<button name="action" value="mark" disabled>訪問マークを付ける</button>
+<button name="action" value="unmark" disabled>訪問マークを外す</button>
+</div>
+</form>
+{% else %}
 <form class="search"><input type="hidden" name="map" value="{{ mode }}">
 <input name="q" list="places" placeholder="都道府県・国・地域を検索" aria-label="地名" required><button>検索</button>
 <datalist id="places">{% for r in regions.values() %}<option value="{{ r.name }}">{{ r.name_en }}</option>{% endfor %}</datalist></form>
+{% endif %}
 <div id="map"></div>
+{% if not multi %}<a class="multi-link" href="{{ url_for('home',map=mode,multi=1) }}">複数選択</a>{% endif %}
 <div class="legend">● 訪問済み　<span>● 未訪問</span></div>
 </section>
 {% if trip and not region %}

@@ -268,3 +268,30 @@ def test_import_at_size_limit(client):
     data["manual_visits"] = ["pref:01"]
     raw = json.dumps(data).encode().ljust(20 * 1024**2)
     assert "訪問マークを1件追加" in upload(client, raw)
+
+
+@pytest.mark.parametrize("ids", [["pref:01", "pref:26"], ["world:250", "world:392"]])
+def test_batch_marks(client, ids):
+    # 旅行で訪れた地域は、手動マークを外しても訪問済みのまま。
+    post(client, "/trips/new", region_ids=ids[:1])
+    post(client, "/regions/" + ids[0] + "/mark")
+    html = post(client, "/regions/batch", action="mark", region_ids=ids)
+    assert "訪問マークを1件付けました" in html
+    html = post(client, "/regions/batch", action="mark", region_ids=ids)
+    assert "訪問マークの変更はありません（0件）" in html
+    assert export(client)["manual_visits"] == ids
+    html = post(client, "/regions/batch", action="unmark", region_ids=ids)
+    assert "訪問マークを2件外しました" in html
+    repeated = post(client, "/regions/batch", action="unmark", region_ids=ids)
+    assert "訪問マークの変更はありません（0件）" in repeated
+    assert export(client)["manual_visits"] == []
+    assert ("1 / 47" if ids[0].startswith("pref:") else "1の国・地域") in html
+    assert "複数選択" in html and 'id="batch"' not in html
+
+
+@pytest.mark.parametrize("ids", [[], ["pref:01", "pref:99"], ["pref:01", "world:250"]])
+def test_invalid_batch_changes_nothing(client, ids):
+    with client.session_transaction() as session:
+        data = dict(csrf_token=session["csrf"], action="mark", region_ids=ids)
+    assert client.post("/regions/batch", data=data).status_code == 400
+    assert export(client)["manual_visits"] == []
