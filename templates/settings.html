@@ -4,7 +4,7 @@
 <h2>記録の書き出し</h2><p>すべての旅行と手動の訪問マークを地域ID付きのJSON（version 2）で保存します。</p>
 <a class="button" href="/settings/export.json">JSONを書き出す</a>
 <h2>記録の取り込み</h2>
-<p>JSON（5MB以内）から記録を追加します。旧版（version 1）の都道府県名や国コードにも対応しています。同じ旅行IDや訪問マークは現在の記録を優先します。</p>
+<p>JSON（20MB以内）から記録を追加します。旧版（version 1）の都道府県名や国コードにも対応しています。同じ旅行IDや訪問マークは現在の記録を優先します。</p>
 <form method="post" action="/settings/import" enctype="multipart/form-data">{{ csrf() }}
 <input type="file" name="file" required accept=".json" aria-label="記録ファイル"><button>取り込む</button></form>
 <a href="/">地図に戻る</a></section>

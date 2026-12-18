@@ -201,7 +201,7 @@ def test_rollback(client, bad):
 
 def test_broken(client):
     assert "壊れ" in upload(client, b"{")
-    assert "5MB" in upload(client, b" " * 5242881)
+    assert "20MB" in upload(client, b" " * (20 * 1024**2 + 1))
     assert "開始日" in upload(
         client,
         dict(app="tabiato", version=1, trips=[dict(title="仮", date="2025-02-29")]),
@@ -283,3 +283,38 @@ def test_old_numeric_id(client):
     upload(client, data)
     assert export(client)["trips"][0]["id"] == "0"
     assert "重複1件" in upload(client, data)
+
+
+def test_empty_legacy_roundtrip(client):
+    old = dict(app="tabiato", version=1, trips=[dict(id="empty")])
+    assert "旅行を1件追加" in upload(client, old)
+    backup = client.get("/settings/export.json")
+    post(client, "/trips/empty/delete")
+    assert not export(client)["trips"]
+    assert "旅行を1件追加" in upload(client, backup.data)
+    assert export(client)["trips"] == backup.json["trips"]
+
+
+def test_export_utf8(client):
+    post(client, "/trips/new", name="旅", memo="日本語のメモ")
+    assert "日本語のメモ".encode() in client.get("/settings/export.json").data
+
+
+def test_invalid_unicode(client):
+    data = export(client)
+    data["manual_visits"] = ["pref:01", "\ud800"]
+    assert "JSONファイルが壊れています" in upload(client, data)
+    assert export(client)["manual_visits"] == []
+
+
+def test_legacy_ashmore(client):
+    old = dict(app="tabiato", version=1, visited_countries=["Ashmore and Cartier Is."])
+    upload(client, old)
+    assert export(client)["manual_visits"] == ["world:036"]
+
+
+def test_import_at_size_limit(client):
+    data = export(client)
+    data["manual_visits"] = ["pref:01"]
+    raw = json.dumps(data).encode().ljust(20 * 1024**2)
+    assert "訪問マークを1件追加" in upload(client, raw)

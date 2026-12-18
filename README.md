@@ -47,13 +47,15 @@ uv run flask --app app run
 }
 ```
 
-「記録の取り込み」で5MB以内のファイルを選びます。同じ旅行ID・訪問マークは既存の記録を優先し、追加数と重複数を表示します。不明な地域、無効な日付、壊れたJSONなどがあれば全体を取り消します。
+書き出しは日本語をそのまま含むUTF-8形式です。取り込み時は旧版・現行版ともに旅行名・行き先・メモがすべて空の旅行も復元できます。
+
+「記録の取り込み」で20MB以内のファイルを選びます。同じ旅行ID・訪問マークは既存の記録を優先し、追加数と重複数を表示します。不明な地域、無効な日付、壊れたJSONなどがあれば全体を取り消します。
 
 旧版は `app` が `tabiato`、`version` が数値の `1` で、次の形式を想定しています。
 
 - `trips` の各旅行は `id`（省略時はUUIDを発行）、`name` または `title`、`start_date`・`startDate`・`date` のいずれか、`end_date` または `endDate`、`memo` または `note` を持ちます。日付は YYYY-MM-DD または空文字です。行き先が空の旅行やメモだけの旅行も残します。
 - 行き先は `prefectures`、`countries`、`regions`、`destinations` の配列をまとめます。都道府県名は「京都府」「京都」の両方、国は数値・3桁文字列・英字2文字・英字3文字のコードまたは地図の英語名で指定できます。
-- 国コードのない Somaliland、Kosovo、N. Cyprus、Indian Ocean Ter.、Siachen Glacier は英語名から固定IDに変換します。
+- Ashmore and Cartier Is. はオーストラリア（`world:036`）に変換します。国コードのない Somaliland、Kosovo、N. Cyprus、Indian Ocean Ter.、Siachen Glacier は英語名から固定IDに変換します。
 - ファイル直下の `visited_prefectures`、`visited_countries`、`manual_visits` は同じ規則で手動マークに変換します。
 
 ## 地図データの出典・利用条件・加工内容

@@ -138,6 +138,8 @@ def save_trip(t, editing=False):
 
 def aliases(legacy=False):
     result = {}
+    if legacy:
+        result["Ashmore and Cartier Is.".casefold()] = "world:036"
     for key, r in REGIONS.items():
         names = [key, r["name"], r["name_en"]]
         if legacy:
@@ -174,7 +176,21 @@ def legacy_ids(obj, keys):
             yield region
 
 
+def check_unicode(value):
+    # JSONのエスケープから復元された孤立サロゲートも保存前に検出する。
+    if isinstance(value, str):
+        value.encode("utf-8")
+    elif isinstance(value, list):
+        for item in value:
+            check_unicode(item)
+    elif isinstance(value, dict):
+        for key, item in value.items():
+            key.encode("utf-8")
+            check_unicode(item)
+
+
 def import_records(data):
+    check_unicode(data)
     if (
         not isinstance(data, dict)
         or data.get("app") != "tabiato"
@@ -232,8 +248,8 @@ def import_records(data):
                 or any(ord(c) < 32 for c in key)
             ):
                 raise ValueError("旅行IDが不正です")
-            # 旧版から引き継いだメモだけの旅行も再取り込みできるようにする
-            validate(t, allow_empty=old or bool(t.get("memo")))
+            # 旧版から引き継いだ全項目が空の旅行も再取り込みできるようにする
+            validate(t, allow_empty=True)
             if not db().execute("SELECT 1 FROM trips WHERE id=?", (key,)).fetchone():
                 save_trip(t)
                 added += 1
@@ -250,11 +266,12 @@ def import_records(data):
 
 def create_app(database=None):
     app = Flask(__name__)
+    app.json.ensure_ascii = False
     app.secret_key = os.getenv("TABIATO_SECRET_KEY") or secrets.token_hex(32)
     Path(app.instance_path).mkdir(exist_ok=True)
     app.config.update(
         DATABASE=database or Path(app.instance_path) / "tabiato.sqlite3",
-        MAX_CONTENT_LENGTH=6 * 1024**2,
+        MAX_CONTENT_LENGTH=21 * 1024**2,
     )
     app.jinja_env.globals["regions"] = REGIONS
 
@@ -396,7 +413,7 @@ def create_app(database=None):
 
     @app.errorhandler(413)
     def oversized(error):
-        flash("ファイルは5MB以内にしてください")
+        flash("ファイルは20MB以内にしてください")
         return redirect(url_for("settings"))
 
     @app.post("/settings/import")
@@ -406,7 +423,7 @@ def create_app(database=None):
             if not file:
                 raise ValueError("JSONファイルを選択してください")
             raw = file.read()
-            if len(raw) > 5 * 1024**2:
+            if len(raw) > 20 * 1024**2:
                 abort(413)
             flash(import_records(json.loads(raw)))
         except (json.JSONDecodeError, UnicodeError, RecursionError):
