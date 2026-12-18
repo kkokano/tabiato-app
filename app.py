@@ -274,7 +274,7 @@ def create_app(database=None):
             count = f"{total}/47都道府県（{percent}%）"
         else:
             places.sort(key=lambda r: r["name"])
-            count = f"{total}か国"
+            count = f"{total}か国・地域"
         related = [
             t for t in rows if region and region["id"] in expanded(t["region_ids"])
         ]
