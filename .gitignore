@@ -1,0 +1,14 @@
+.venv/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+
+# データベースと秘密の情報
+instance/
+*.db
+*.sqlite3
+.env
+.env.*
+
+# 書き出した記録
+tabiato-export*.json
