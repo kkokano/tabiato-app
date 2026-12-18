@@ -55,6 +55,35 @@ map.on("moveend", () => {
   }
 });
 
+const batch = document.querySelector("#batch");
+if (batch) map.doubleClickZoom.disable();
+else map.doubleClickZoom.enable();
+
+const choices = document.querySelector("#choices");
+
+// 選択した地名を送信用の入力と一緒に追加し、地図の移動や再読み込みを避ける。
+function toggleRegion(layer, id, name, original) {
+  const item = document.getElementById("choice-" + id);
+  if (item) {
+    item.remove();
+    layer.setStyle(original);
+  } else {
+    const label = document.createElement("span");
+    label.id = "choice-" + id;
+    label.textContent = name;
+    const input = document.createElement("input");
+    input.type = "hidden";
+    input.name = "region_ids";
+    input.value = id;
+    label.append(input);
+    choices.append(label);
+    layer.setStyle({ fillColor: "#ffb347", color: "#954500", weight: 2 });
+  }
+  const count = choices.childElementCount;
+  batch.querySelector("output").textContent = count + "件";
+  for (const button of batch.querySelectorAll("button")) button.disabled = !count;
+}
+
 async function draw() {
   const response = await fetch("/static/data/" + state.mode + ".geojson");
   const data = await response.json();
@@ -72,9 +101,11 @@ async function draw() {
     },
     onEachFeature({ properties: { id, name } }, layer) {
       const active = id === state.region?.id;
-      layer.on("click", () =>
-        location.assign("/?map=" + state.mode + "&region=" + id),
-      );
+      const { fillColor, color, weight } = layer.options;
+      layer.on("click", () => {
+        if (batch) toggleRegion(layer, id, name, { fillColor, color, weight });
+        else location.assign("/?map=" + state.mode + "&region=" + id);
+      });
       if (active) selected = layer;
       if (active || state.focus.includes(id)) front.push(layer);
       if (!active) layer.bindTooltip(name, { sticky: true });
