@@ -257,11 +257,11 @@ def create_app(database=None):
         manual = marks()
         visited = expanded(manual + [i for t in rows for i in t["region_ids"]])
         prefs = sum(i.startswith("pref:") for i in visited)
-        count = (
-            f"{prefs} / 47 都道府県"
-            if mode == "japan"
-            else f"{len(visited) - prefs}の国・地域"
-        )
+        if mode == "japan":
+            percent = round(prefs * 100 / 47)
+            count = f"{prefs}/47都道府県（{percent}%）"
+        else:
+            count = f"{len(visited) - prefs}か国"
         related = [
             t for t in rows if region and region["id"] in expanded(t["region_ids"])
         ]
