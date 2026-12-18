@@ -43,9 +43,8 @@ function restoreView() {
   }
   map.fitBounds(bounds, { padding: [8, 8] });
 }
-restoreView();
 
-// 移動やズームが終わるたびに保存し、地域の選択やフォーム送信後も位置を保つ。
+// 初期表示の moveend も受け取り、地図を操作せず一覧から選んだときも縮尺を保つ。
 map.on("moveend", () => {
   const { lat, lng } = map.getCenter();
   try {
@@ -54,6 +53,7 @@ map.on("moveend", () => {
     // 保存できなくても地図の操作は続けられるようにする。
   }
 });
+restoreView();
 
 const batch = document.querySelector("#batch");
 if (batch) map.doubleClickZoom.disable();
