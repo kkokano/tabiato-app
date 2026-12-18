@@ -1,0 +1,34 @@
+{% extends "base.html" %}
+{% block content %}
+<section class="panel"><h1>旅行を{{ '編集' if editing else '追加' }}</h1>
+<form method="post">{{ csrf() }}
+<label>旅行名<input name="name" maxlength="100" value="{{ t.name }}" placeholder="旅行名か行き先のどちらかは必須"></label>
+<div class="dates">{% for field,label in [('start_date','開始日'),('end_date','終了日')] %}
+<label>{{ label }}<input type="{{ 'date' if valid_date(t[field]) else 'text' }}" name="{{ field }}" value="{{ t[field] }}"></label>
+{% endfor %}</div>
+<div class="bar"><b>行き先</b><output></output></div>
+<input type="search" id="filter" placeholder="地名で絞り込み" aria-label="行き先の絞り込み">
+<div class="options">
+{% for kind,label in [('pref','都道府県'),('world','国・地域')] %}
+<h3>{{ label }}</h3>
+{% for r in regions.values() if r.kind==kind %}
+<label data-key="{{ r.name }} {{ r.name_en }} {{ r.id }}"><input type="checkbox" name="region_ids" value="{{ r.id }}" {{ 'checked' if r.id in t.region_ids }}>{{ r.name }}</label>
+{% endfor %}{% endfor %}
+</div>
+<label>メモ<textarea name="memo" maxlength="1000" rows="5">{{ t.memo }}</textarea></label>
+<button>保存する</button>　<a href="/">キャンセル</a>
+</form></section>
+<script>
+const filter = document.querySelector('#filter')
+filter.oninput = () => {
+  for (const item of document.querySelectorAll('[data-key]')) {
+    item.hidden = !item.dataset.key.toLowerCase().includes(filter.value.trim().toLowerCase())
+  }
+}
+function count() {
+  document.querySelector('output').textContent = document.querySelectorAll(':checked').length + '件選択中'
+}
+document.querySelector('.options').onchange = count
+count()
+</script>
+{% endblock %}
