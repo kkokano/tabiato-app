@@ -19,7 +19,41 @@ const bounds = japan
       [-84, -180],
       [84, 180],
     ];
-map.fitBounds(bounds, { padding: [8, 8] });
+// 同じタブでページを開き直したとき、日本と世界で別々に表示位置を復元する。
+const viewKey = "tabiato.map." + state.mode;
+// 日本地図のメルカトル図法では極付近を表示できない。
+const maxLatitude = japan ? L.Projection.SphericalMercator.MAX_LATITUDE : 90;
+
+function restoreView() {
+  try {
+    const view = JSON.parse(sessionStorage.getItem(viewKey));
+    if (
+      view &&
+      [view.lat, view.lng, view.zoom].every(Number.isFinite) &&
+      Math.abs(view.lat) <= maxLatitude &&
+      Math.abs(view.lng) <= 180 &&
+      view.zoom >= map.getMinZoom() &&
+      view.zoom <= map.getMaxZoom()
+    ) {
+      map.setView([view.lat, view.lng], view.zoom);
+      return;
+    }
+  } catch {
+    // 保存データが壊れている場合や、ブラウザで保存が禁止されている場合も初期表示にする。
+  }
+  map.fitBounds(bounds, { padding: [8, 8] });
+}
+restoreView();
+
+// 移動やズームが終わるたびに保存し、地域の選択やフォーム送信後も位置を保つ。
+map.on("moveend", () => {
+  const { lat, lng } = map.getCenter();
+  try {
+    sessionStorage.setItem(viewKey, JSON.stringify({ lat, lng, zoom: map.getZoom() }));
+  } catch {
+    // 保存できなくても地図の操作は続けられるようにする。
+  }
+});
 
 async function draw() {
   const response = await fetch("/static/data/" + state.mode + ".geojson");
