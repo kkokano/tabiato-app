@@ -1,8 +1,11 @@
 const state = JSON.parse(document.querySelector("#state").textContent);
 const japan = state.mode === "japan";
+const worldBounds = L.latLngBounds([-60, -180], [75, 180]);
 const map = L.map("map", {
   zoomSnap: 0.1,
   minZoom: 0,
+  maxBounds: japan ? null : worldBounds,
+  maxBoundsViscosity: 1,
   maxZoom: 11,
   crs: japan ? L.CRS.EPSG3857 : L.CRS.EPSG4326,
 });
@@ -15,10 +18,20 @@ const bounds = japan
       [25, 126],
       [46, 146],
     ]
-  : [
-      [-84, -180],
-      [84, 180],
-    ];
+  : worldBounds;
+
+if (!japan) {
+  // 表示枠が南北の範囲より高いと、移動を制限しても上下に余白が出る。
+  function updateMinZoom() {
+    const north = map.project(worldBounds.getNorthEast(), 0);
+    const south = map.project(worldBounds.getSouthWest(), 0);
+    const zoom = map.getScaleZoom(map.getSize().y / (south.y - north.y), 0);
+    const step = map.options.zoomSnap;
+    map.setMinZoom(Math.max(0, Math.ceil(zoom / step) * step));
+  }
+  updateMinZoom();
+  map.on("resize", updateMinZoom);
+}
 // 同じタブでページを開き直したとき、日本と世界で別々に表示位置を復元する。
 const viewKey = "tabiato.map." + state.mode;
 // 日本地図のメルカトル図法では極付近を表示できない。
@@ -31,11 +44,12 @@ function restoreView() {
       view &&
       [view.lat, view.lng, view.zoom].every(Number.isFinite) &&
       Math.abs(view.lat) <= maxLatitude &&
+      (japan || worldBounds.contains([view.lat, view.lng])) &&
       Math.abs(view.lng) <= 180 &&
-      view.zoom >= map.getMinZoom() &&
+      view.zoom >= 0 &&
       view.zoom <= map.getMaxZoom()
     ) {
-      map.setView([view.lat, view.lng], view.zoom);
+      map.setView([view.lat, view.lng], Math.max(view.zoom, map.getMinZoom()));
       return;
     }
   } catch {
