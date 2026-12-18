@@ -220,7 +220,8 @@ def test_region_panel(client, region):
     panel = page.split('<section class="region-panel">')[1].split("</section>")[0]
     assert f'action="/regions/{region}/mark"' in panel
     assert f'href="/trips/new?region={region}"' in panel
-    assert page.index("region-panel") < page.index("<h1>旅の記録")
+    sidebar = page.split('<div class="sidebar">')[1]
+    assert sidebar.index("region-panel") < sidebar.index("<h1>旅の記録")
 
 
 def test_maps():

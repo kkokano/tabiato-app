@@ -215,9 +215,6 @@ input {
   background: #ac3131;
 }
 @media (max-width: 850px) {
-  .layout {
-    display: block;
-  }
   section {
     padding: 15px;
   }
@@ -264,7 +261,23 @@ input {
   max-height: 35dvh;
   overflow: auto;
 }
-@media (max-width: 850px) {
+@media (min-width: 640px) and (height > 520px) {
+  /* 旅行が少なくても地図の下端までパネルが追従できるようにする */
+  .sidebar {
+    align-self: stretch;
+  }
+  .region-panel {
+    position: sticky;
+    top: 12px;
+    max-height: calc(100dvh - 24px);
+    overflow: auto;
+  }
+}
+/* 横向きのスマホなど高さが足りない画面でも下部に固定する */
+@media (width < 640px), (max-height: 520px) {
+  .layout {
+    display: block;
+  }
   /* 地図と一覧はパネルの上の領域だけでスクロールする */
   html:has(.region-panel) {
     --panel-height: clamp(226px, 32dvh, 280px);
@@ -309,7 +322,7 @@ input {
 }
 
 /* 横向きでは関連する旅行を操作の右に並べる */
-@media (min-width: 500px) and (max-width: 850px) and (max-height: 520px) {
+@media (min-width: 500px) and (max-height: 520px) {
   html:has(.region-panel) {
     --panel-height: calc(138px + env(safe-area-inset-bottom));
   }
